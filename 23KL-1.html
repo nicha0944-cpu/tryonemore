@@ -1,0 +1,889 @@
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23KnowLanch - 学习视频收藏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        // Tailwind 配置 - 浅棕色为主色调
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#C29255',      // 浅棕色主色
+                        secondary: '#D9B38C',    // 浅棕色辅助色
+                        accent: '#8B5A2B',       // 深棕色强调色
+                        light: '#F9F5F0',        // 极浅棕色背景
+                        dark: '#3A2E21'          // 深棕色文字
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+            }
+            .hover-lift {
+                transition: transform 0.3s ease, box-shadow 0.3s ease;
+            }
+            .hover-lift:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .fade-in {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+            .slide-in {
+                animation: slideIn 0.3s ease-out;
+            }
+            @keyframes slideIn {
+                from { transform: translateY(20px); opacity: 0; }
+                to { transform: translateY(0); opacity: 1; }
+            }
+            .category-pill {
+                @apply text-xs px-2 py-1 rounded-full bg-secondary/20 text-accent font-medium;
+            }
+        }
+    </style>
+</head>
+<body class="bg-light text-dark">
+    <!-- 导航栏 -->
+    <header class="bg-white shadow-md fixed w-full top-0 z-50 transition-all duration-300" id="navbar">
+        <div class="container mx-auto px-4 py-3 flex flex-col md:flex-row items-center justify-between">
+            <div class="flex items-center mb-3 md:mb-0">
+                <i class="fa fa-graduation-cap text-primary text-3xl mr-2"></i>
+                <h1 class="text-2xl font-bold text-primary">23KnowLanch</h1>
+            </div>
+            
+            <div class="w-full md:w-auto flex items-center space-x-2">
+                <div class="relative flex-grow md:flex-grow-0 md:w-64">
+                    <input type="text" id="search-input" placeholder="搜索视频或笔记..." class="w-full px-4 py-2 rounded-full border border-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                    <i class="fa fa-search absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                </div>
+                
+                <!-- 只有管理员可见的添加视频按钮 -->
+                <button id="add-video-btn" class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-full flex items-center transition-all shadow-md hover:shadow-lg">
+                    <i class="fa fa-plus mr-2"></i>
+                    <span>添加视频</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="container mx-auto px-4 pt-24 pb-16">
+        <!-- 分类筛选 -->
+        <div class="mb-8 overflow-x-auto pb-2 scrollbar-hide">
+            <div class="flex space-x-2 min-w-max">
+                <button class="category-filter active px-4 py-2 rounded-full bg-primary text-white transition-all" data-category="all">
+                    全部
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="programming">
+                    编程开发
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="design">
+                    设计创意
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="business">
+                    商业管理
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="language">
+                    语言学习
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="science">
+                    科学研究
+                </button>
+                <button class="category-filter px-4 py-2 rounded-full bg-white text-dark hover:bg-primary/10 transition-all" data-category="other">
+                    其他
+                </button>
+            </div>
+        </div>
+
+        <!-- 添加视频表单 (仅管理员可见) -->
+        <div id="add-video-form" class="hidden bg-white rounded-xl p-6 mb-8 shadow-md hidden fade-in">
+            <h2 class="text-xl font-bold mb-4 flex items-center">
+                <i class="fa fa-film text-primary mr-2"></i>添加新视频
+            </h2>
+            <form id="video-form">
+                <div class="mb-4">
+                    <label for="video-url" class="block text-sm font-medium text-gray-700 mb-1">视频链接 <span class="text-red-500">*</span></label>
+                    <input type="url" id="video-url" required="" placeholder="例如: https://www.youtube.com/watch?v=示例ID" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                    <p class="text-xs text-gray-500 mt-1">支持YouTube、B站、Vimeo等主流视频平台链接</p>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="video-title" class="block text-sm font-medium text-gray-700 mb-1">视频标题 <span class="text-red-500">*</span></label>
+                    <input type="text" id="video-title" required="" placeholder="输入视频标题" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                </div>
+                
+                <div class="mb-4">
+                    <label for="video-category" class="block text-sm font-medium text-gray-700 mb-1">视频分类 <span class="text-red-500">*</span></label>
+                    <select id="video-category" required="" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                        <option value="programming">编程开发</option>
+                        <option value="design">设计创意</option>
+                        <option value="business">商业管理</option>
+                        <option value="language">语言学习</option>
+                        <option value="science">科学研究</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                
+                <div class="mb-6">
+                    <label for="video-note" class="block text-sm font-medium text-gray-700 mb-1">我的笔记</label>
+                    <textarea id="video-note" rows="4" placeholder="写下你的观看笔记和想法..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"></textarea>
+                    <p class="text-xs text-gray-500 mt-1">可以记录视频中的重点内容、学习心得等</p>
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="cancel-add" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors shadow hover:shadow-md">
+                        <i class="fa fa-save mr-1"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 搜索和筛选结果提示 -->
+        <div id="results-info" class="mb-6 hidden">
+            <p class="text-gray-600"><span id="results-count"></span> 个视频符合条件</p>
+        </div>
+
+        <!-- 空状态提示 -->
+        <div id="empty-state" class="text-center py-16">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
+                <i class="fa fa-graduation-cap text-2xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-2">还没有收藏任何视频</h3>
+            <p class="text-gray-500 mb-6">点击"添加视频"按钮开始收藏优质学习视频</p>
+            <button id="empty-add-btn" class="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-full inline-flex items-center transition-all shadow-md hover:shadow-lg">
+                <i class="fa fa-plus mr-2"></i>
+                <span>添加第一个视频</span>
+            </button>
+        </div>
+
+        <!-- 视频列表 -->
+        <div id="videos-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 视频卡片将通过JavaScript动态生成 -->
+        </div>
+
+        <!-- 编辑视频模态框 (仅管理员可见) -->
+        <div id="edit-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden fade-in">
+            <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto slide-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold flex items-center">
+                        <i class="fa fa-edit text-primary mr-2"></i>编辑视频信息
+                    </h2>
+                    <button id="close-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="edit-form">
+                    <input type="hidden" id="edit-id">
+                    
+                    <div class="mb-4">
+                        <label for="edit-url" class="block text-sm font-medium text-gray-700 mb-1">视频链接 <span class="text-red-500">*</span></label>
+                        <input type="url" id="edit-url" required="" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="edit-title" class="block text-sm font-medium text-gray-700 mb-1">视频标题 <span class="text-red-500">*</span></label>
+                        <input type="text" id="edit-title" required="" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="edit-category" class="block text-sm font-medium text-gray-700 mb-1">视频分类 <span class="text-red-500">*</span></label>
+                        <select id="edit-category" required="" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all">
+                            <option value="programming">编程开发</option>
+                            <option value="design">设计创意</option>
+                            <option value="business">商业管理</option>
+                            <option value="language">语言学习</option>
+                            <option value="science">科学研究</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label for="edit-note" class="block text-sm font-medium text-gray-700 mb-1">我的笔记</label>
+                        <textarea id="edit-note" rows="6" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"></textarea>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" id="delete-video" class="px-4 py-2 border border-red-300 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors">
+                            <i class="fa fa-trash mr-1"></i> 删除
+                        </button>
+                        <button type="button" id="cancel-edit" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors shadow hover:shadow-md">
+                            <i class="fa fa-save mr-1"></i> 保存修改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 评论模态框 -->
+        <div id="comments-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden fade-in">
+            <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto slide-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold flex items-center">
+                        <i class="fa fa-comments text-primary mr-2"></i>视频评论
+                    </h2>
+                    <button id="close-comments-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="mb-6">
+                    <h3 id="comment-video-title" class="font-semibold text-lg mb-2"></h3>
+                    <div id="comment-video-category" class="category-pill mb-4"></div>
+                </div>
+                
+                <!-- 评论输入框 -->
+                <div class="mb-6">
+                    <textarea id="new-comment" rows="3" placeholder="分享你的想法和见解..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"></textarea>
+                    <div class="flex justify-end mt-3">
+                        <button id="submit-comment" class="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-lg transition-colors shadow hover:shadow-md">
+                            <i class="fa fa-paper-plane mr-1"></i> 发表评论
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 评论列表 -->
+                <div>
+                    <h4 class="font-medium mb-3">评论列表</h4>
+                    <div id="comments-list" class="space-y-4">
+                        <!-- 评论将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <input type="hidden" id="comments-video-id">
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white py-6">
+        <div class="container mx-auto px-4 text-center">
+            <div class="flex items-center justify-center mb-2">
+                <i class="fa fa-graduation-cap text-primary text-2xl mr-2"></i>
+                <h2 class="text-xl font-bold">23KnowLanch</h2>
+            </div>
+            <p class="text-gray-400 text-sm">优质学习视频收藏与分享平台</p>
+        </div>
+    </footer>
+
+    <script>
+        // 数据存储和管理
+        class VideoCollection {
+            constructor() {
+                // 初始化本地存储
+                if (!localStorage.getItem('23knowlanch_videos')) {
+                    localStorage.setItem('23knowlanch_videos', JSON.stringify([]));
+                }
+                if (!localStorage.getItem('23knowlanch_comments')) {
+                    localStorage.setItem('23knowlanch_comments', JSON.stringify([]));
+                }
+                
+                this.videos = JSON.parse(localStorage.getItem('23knowlanch_videos'));
+                this.comments = JSON.parse(localStorage.getItem('23knowlanch_comments'));
+            }
+            
+            // 保存数据到本地存储
+            save() {
+                localStorage.setItem('23knowlanch_videos', JSON.stringify(this.videos));
+                localStorage.setItem('23knowlanch_comments', JSON.stringify(this.comments));
+            }
+            
+            // 添加新视频
+            addVideo(video) {
+                const newVideo = {
+                    id: Date.now().toString(),
+                    url: video.url,
+                    title: video.title,
+                    category: video.category,
+                    note: video.note,
+                    timestamp: new Date().toISOString()
+                };
+                
+                this.videos.unshift(newVideo); // 添加到数组开头
+                this.save();
+                return newVideo;
+            }
+            
+            // 更新视频
+            updateVideo(id, updatedData) {
+                const index = this.videos.findIndex(video => video.id === id);
+                if (index !== -1) {
+                    this.videos[index] = { ...this.videos[index], ...updatedData };
+                    this.save();
+                    return this.videos[index];
+                }
+                return null;
+            }
+            
+            // 删除视频
+            deleteVideo(id) {
+                // 删除视频
+                const initialLength = this.videos.length;
+                this.videos = this.videos.filter(video => video.id !== id);
+                
+                // 同时删除该视频的所有评论
+                this.comments = this.comments.filter(comment => comment.videoId !== id);
+                
+                this.save();
+                return initialLength > this.videos.length;
+            }
+            
+            // 获取所有视频
+            getAllVideos() {
+                return [...this.videos];
+            }
+            
+            // 按分类筛选视频
+            filterByCategory(category) {
+                if (category === 'all') return this.getAllVideos();
+                return this.videos.filter(video => video.category === category);
+            }
+            
+            // 搜索视频
+            searchVideos(query, category = 'all') {
+                if (!query && category === 'all') return this.getAllVideos();
+                
+                const lowerQuery = query.toLowerCase();
+                let results = this.videos;
+                
+                // 先应用分类筛选
+                if (category !== 'all') {
+                    results = results.filter(video => video.category === category);
+                }
+                
+                // 再应用搜索
+                if (query) {
+                    results = results.filter(video => 
+                        video.title.toLowerCase().includes(lowerQuery) || 
+                        video.note.toLowerCase().includes(lowerQuery) ||
+                        video.url.toLowerCase().includes(lowerQuery)
+                    );
+                }
+                
+                return results;
+            }
+            
+            // 添加评论
+            addComment(comment) {
+                const newComment = {
+                    id: Date.now().toString(),
+                    videoId: comment.videoId,
+                    content: comment.content,
+                    timestamp: new Date().toISOString(),
+                    username: '访客_' + Math.floor(Math.random() * 1000)
+                };
+                
+                this.comments.push(newComment);
+                this.save();
+                return newComment;
+            }
+            
+            // 获取视频的所有评论
+            getCommentsForVideo(videoId) {
+                return this.comments
+                    .filter(comment => comment.videoId === videoId)
+                    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            }
+        }
+
+        // 主应用
+        document.addEventListener('DOMContentLoaded', () => {
+            const videoCollection = new VideoCollection();
+            const videosContainer = document.getElementById('videos-container');
+            const addVideoBtn = document.getElementById('add-video-btn');
+            const emptyAddBtn = document.getElementById('empty-add-btn');
+            const addVideoForm = document.getElementById('add-video-form');
+            const videoForm = document.getElementById('video-form');
+            const cancelAddBtn = document.getElementById('cancel-add');
+            const searchInput = document.getElementById('search-input');
+            const resultsInfo = document.getElementById('results-info');
+            const resultsCount = document.getElementById('results-count');
+            const emptyState = document.getElementById('empty-state');
+            const editModal = document.getElementById('edit-modal');
+            const editForm = document.getElementById('edit-form');
+            const closeModal = document.getElementById('close-modal');
+            const cancelEditBtn = document.getElementById('cancel-edit');
+            const deleteVideoBtn = document.getElementById('delete-video');
+            const navbar = document.getElementById('navbar');
+            const categoryFilters = document.querySelectorAll('.category-filter');
+            const commentsModal = document.getElementById('comments-modal');
+            const closeCommentsModal = document.getElementById('close-comments-modal');
+            const commentsList = document.getElementById('comments-list');
+            const newComment = document.getElementById('new-comment');
+            const submitComment = document.getElementById('submit-comment');
+            const commentVideoTitle = document.getElementById('comment-video-title');
+            const commentVideoCategory = document.getElementById('comment-video-category');
+            const commentsVideoId = document.getElementById('comments-video-id');
+
+            // 当前筛选条件
+            let currentCategory = 'all';
+
+            // 初始化页面
+            renderVideos();
+            checkEmptyState();
+
+            // 滚动时改变导航栏样式
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 10) {
+                    navbar.classList.add('py-2', 'shadow-lg');
+                    navbar.classList.remove('py-3', 'shadow-md');
+                } else {
+                    navbar.classList.add('py-3', 'shadow-md');
+                    navbar.classList.remove('py-2', 'shadow-lg');
+                }
+            });
+
+            // 渲染视频列表
+            function renderVideos() {
+                const query = searchInput.value;
+                const videosToRender = videoCollection.searchVideos(query, currentCategory);
+                
+                // 更新结果计数
+                resultsInfo.classList.remove('hidden');
+                resultsCount.textContent = videosToRender.length;
+                
+                videosContainer.innerHTML = '';
+                
+                if (videosToRender.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                
+                emptyState.classList.add('hidden');
+                
+                videosToRender.forEach(video => {
+                    const videoCard = createVideoCard(video);
+                    videosContainer.appendChild(videoCard);
+                });
+            }
+
+            // 创建视频卡片
+            function createVideoCard(video) {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl overflow-hidden shadow-md hover-lift fade-in video-card';
+                card.dataset.id = video.id;
+                card.dataset.category = video.category;
+                
+                // 获取分类显示文本
+                const categoryText = getCategoryText(video.category);
+                
+                // 提取视频缩略图（支持多个平台）
+                let thumbnailUrl = 'https://picsum.photos/600/340?random=' + video.id; // 默认图片
+                
+                // 处理YouTube链接
+                if (video.url.includes('youtube.com') || video.url.includes('youtu.be')) {
+                    const videoId = extractYoutubeId(video.url);
+                    if (videoId) {
+                        thumbnailUrl = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+                    }
+                } 
+                // 处理B站链接
+                else if (video.url.includes('bilibili.com')) {
+                    const videoId = extractBilibiliId(video.url);
+                    if (videoId) {
+                        thumbnailUrl = `https://i0.hdslb.com/bfs/archive/${videoId}.jpg`;
+                    }
+                }
+                // 处理Vimeo链接
+                else if (video.url.includes('vimeo.com')) {
+                    const videoId = extractVimeoId(video.url);
+                    if (videoId) {
+                        thumbnailUrl = `https://vumbnail.com/${videoId}.jpg`;
+                    }
+                }
+                
+                // 格式化日期
+                const date = new Date(video.timestamp);
+                const formattedDate = date.toLocaleDateString('zh-CN', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                });
+                
+                // 获取评论数量
+                const commentCount = videoCollection.getCommentsForVideo(video.id).length;
+                
+                card.innerHTML = `
+                    <div class="relative">
+                        <img src="${thumbnailUrl}" alt="${video.title}的缩略图" class="w-full h-48 object-cover">
+                        <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                            <a href="${video.url}" target="_blank" rel="noopener noreferrer" class="bg-white/90 hover:bg-white text-primary px-4 py-2 rounded-full flex items-center transition-colors">
+                                <i class="fa fa-play mr-2"></i> 观看视频
+                            </a>
+                        </div>
+                        <div class="absolute top-2 left-2">
+                            <span class="category-pill">${categoryText}</span>
+                        </div>
+                        <div class="absolute top-2 right-2 bg-white/90 text-gray-700 text-xs px-2 py-1 rounded">
+                            ${formattedDate}
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="text-lg font-semibold mb-2 line-clamp-1">${video.title}</h3>
+                        <p class="text-gray-600 text-sm mb-4 line-clamp-3">${video.note || '无笔记'}</p>
+                        <div class="flex justify-between items-center">
+                            <button class="comments-btn text-accent hover:text-accent/80 transition-colors flex items-center" data-id="${video.id}" data-title="${video.title}" data-category="${categoryText}">
+                                <i class="fa fa-comment mr-1"></i> 评论 (${commentCount})
+                            </button>
+                            <button class="edit-btn text-primary hover:text-primary/80 transition-colors" data-id="${video.id}">
+                                <i class="fa fa-edit mr-1"></i> 编辑
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                // 添加编辑按钮事件
+                card.querySelector('.edit-btn').addEventListener('click', () => {
+                    openEditModal(video.id);
+                });
+                
+                // 添加评论按钮事件
+                card.querySelector('.comments-btn').addEventListener('click', (e) => {
+                    const btn = e.currentTarget;
+                    openCommentsModal(
+                        btn.dataset.id,
+                        btn.dataset.title,
+                        btn.dataset.category
+                    );
+                });
+                
+                return card;
+            }
+
+            // 获取分类显示文本
+            function getCategoryText(category) {
+                const categories = {
+                    'programming': '编程开发',
+                    'design': '设计创意',
+                    'business': '商业管理',
+                    'language': '语言学习',
+                    'science': '科学研究',
+                    'other': '其他'
+                };
+                return categories[category] || category;
+            }
+
+            // 提取YouTube视频ID
+            function extractYoutubeId(url) {
+                const regex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([^&?\/]+)/;
+                const match = url.match(regex);
+                return match ? match[1] : null;
+            }
+
+            // 提取B站视频ID
+            function extractBilibiliId(url) {
+                const regex = /(?:https?:\/\/)?(?:www\.)?bilibili\.com\/video\/([^?\/]+)/;
+                const match = url.match(regex);
+                return match ? match[1] : null;
+            }
+
+            // 提取Vimeo视频ID
+            function extractVimeoId(url) {
+                const regex = /(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)/;
+                const match = url.match(regex);
+                return match ? match[1] : null;
+            }
+
+            // 检查空状态
+            function checkEmptyState() {
+                if (videoCollection.getAllVideos().length === 0) {
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                }
+            }
+
+            // 打开添加视频表单
+            function openAddForm() {
+                addVideoForm.classList.remove('hidden');
+                addVideoForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                document.getElementById('video-url').focus();
+            }
+
+            // 关闭添加视频表单
+            function closeAddForm() {
+                addVideoForm.classList.add('hidden');
+                videoForm.reset();
+            }
+
+            // 打开编辑模态框
+            function openEditModal(id) {
+                const video = videoCollection.getAllVideos().find(v => v.id === id);
+                if (!video) return;
+                
+                document.getElementById('edit-id').value = video.id;
+                document.getElementById('edit-url').value = video.url;
+                document.getElementById('edit-title').value = video.title;
+                document.getElementById('edit-category').value = video.category;
+                document.getElementById('edit-note').value = video.note;
+                
+                editModal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden'; // 防止背景滚动
+            }
+
+            // 关闭编辑模态框
+            function closeEditModal() {
+                editModal.classList.add('hidden');
+                document.body.style.overflow = ''; // 恢复滚动
+                editForm.reset();
+            }
+
+            // 打开评论模态框
+            function openCommentsModal(videoId, title, category) {
+                commentsVideoId.value = videoId;
+                commentVideoTitle.textContent = title;
+                commentVideoCategory.textContent = category;
+                
+                // 加载评论
+                loadComments(videoId);
+                
+                commentsModal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden'; // 防止背景滚动
+                newComment.focus();
+            }
+
+            // 关闭评论模态框
+            function closeCommentsModal() {
+                commentsModal.classList.add('hidden');
+                document.body.style.overflow = ''; // 恢复滚动
+                newComment.value = '';
+                commentsList.innerHTML = '';
+            }
+
+            // 加载评论
+            function loadComments(videoId) {
+                const comments = videoCollection.getCommentsForVideo(videoId);
+                commentsList.innerHTML = '';
+                
+                if (comments.length === 0) {
+                    commentsList.innerHTML = '<p class="text-gray-500 text-center py-4">还没有评论，快来发表第一条评论吧！</p>';
+                    return;
+                }
+                
+                comments.forEach(comment => {
+                    const date = new Date(comment.timestamp);
+                    const formattedDate = date.toLocaleString('zh-CN');
+                    
+                    const commentEl = document.createElement('div');
+                    commentEl.className = 'p-3 bg-light rounded-lg border border-secondary/20';
+                    commentEl.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="font-medium text-accent">${comment.username}</span>
+                            <span class="text-xs text-gray-500">${formattedDate}</span>
+                        </div>
+                        <p class="text-gray-700">${comment.content}</p>
+                    `;
+                    
+                    commentsList.appendChild(commentEl);
+                });
+            }
+
+            // 事件监听器 - 分类筛选
+            categoryFilters.forEach(filter => {
+                filter.addEventListener('click', (e) => {
+                    // 更新活跃状态
+                    categoryFilters.forEach(f => {
+                        f.classList.remove('bg-primary', 'text-white');
+                        f.classList.add('bg-white', 'text-dark', 'hover:bg-primary/10');
+                    });
+                    
+                    e.currentTarget.classList.remove('bg-white', 'text-dark', 'hover:bg-primary/10');
+                    e.currentTarget.classList.add('bg-primary', 'text-white');
+                    
+                    // 应用筛选
+                    currentCategory = e.currentTarget.dataset.category;
+                    renderVideos();
+                });
+            });
+
+            // 事件监听器 - 添加视频按钮
+            addVideoBtn.addEventListener('click', openAddForm);
+            emptyAddBtn.addEventListener('click', openAddForm);
+
+            // 事件监听器 - 取消添加
+            cancelAddBtn.addEventListener('click', closeAddForm);
+
+            // 事件监听器 - 提交视频表单
+            videoForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const videoData = {
+                    url: document.getElementById('video-url').value,
+                    title: document.getElementById('video-title').value,
+                    category: document.getElementById('video-category').value,
+                    note: document.getElementById('video-note').value
+                };
+                
+                // 简单验证视频URL
+                if (!isValidVideoUrl(videoData.url)) {
+                    showNotification('请输入有效的视频链接', 'warning');
+                    return;
+                }
+                
+                videoCollection.addVideo(videoData);
+                renderVideos();
+                closeAddForm();
+                
+                // 显示成功提示
+                showNotification('视频添加成功！');
+            });
+
+            // 验证视频URL是否有效
+            function isValidVideoUrl(url) {
+                const videoDomains = [
+                    'youtube.com', 'youtu.be', 
+                    'bilibili.com', 
+                    'vimeo.com',
+                    'tudou.com',
+                    'youku.com'
+                ];
+                
+                return videoDomains.some(domain => url.includes(domain));
+            }
+
+            // 事件监听器 - 搜索
+            searchInput.addEventListener('input', renderVideos);
+
+            // 事件监听器 - 关闭编辑模态框
+            closeModal.addEventListener('click', closeEditModal);
+            cancelEditBtn.addEventListener('click', closeEditModal);
+
+            // 点击编辑模态框外部关闭
+            editModal.addEventListener('click', (e) => {
+                if (e.target === editModal) {
+                    closeEditModal();
+                }
+            });
+
+            // 事件监听器 - 提交编辑表单
+            editForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const id = document.getElementById('edit-id').value;
+                const updatedData = {
+                    url: document.getElementById('edit-url').value,
+                    title: document.getElementById('edit-title').value,
+                    category: document.getElementById('edit-category').value,
+                    note: document.getElementById('edit-note').value
+                };
+                
+                // 验证视频URL
+                if (!isValidVideoUrl(updatedData.url)) {
+                    showNotification('请输入有效的视频链接', 'warning');
+                    return;
+                }
+                
+                videoCollection.updateVideo(id, updatedData);
+                renderVideos();
+                closeEditModal();
+                
+                // 显示成功提示
+                showNotification('视频更新成功！');
+            });
+
+            // 事件监听器 - 删除视频
+            deleteVideoBtn.addEventListener('click', () => {
+                const id = document.getElementById('edit-id').value;
+                if (confirm('确定要删除这个视频吗？此操作不可恢复。')) {
+                    videoCollection.deleteVideo(id);
+                    renderVideos();
+                    closeEditModal();
+                    
+                    // 显示成功提示
+                    showNotification('视频已删除');
+                }
+            });
+
+            // 事件监听器 - 关闭评论模态框
+            closeCommentsModal.addEventListener('click', closeCommentsModal);
+            
+            // 点击评论模态框外部关闭
+            commentsModal.addEventListener('click', (e) => {
+                if (e.target === commentsModal) {
+                    closeCommentsModal();
+                }
+            });
+
+            // 事件监听器 - 提交评论
+            submitComment.addEventListener('click', () => {
+                const videoId = commentsVideoId.value;
+                const content = newComment.value.trim();
+                
+                if (!content) {
+                    showNotification('请输入评论内容', 'warning');
+                    return;
+                }
+                
+                videoCollection.addComment({ videoId, content });
+                loadComments(videoId);
+                newComment.value = '';
+                
+                // 更新视频列表中的评论计数
+                renderVideos();
+                
+                showNotification('评论发表成功！');
+            });
+
+            // 按Enter键提交评论
+            newComment.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    submitComment.click();
+                }
+            });
+
+            // 显示通知
+            function showNotification(message, type = 'success') {
+                // 创建通知元素
+                const notification = document.createElement('div');
+                let bgColor = 'bg-primary';
+                
+                if (type === 'warning') {
+                    bgColor = 'bg-yellow-500';
+                } else if (type === 'error') {
+                    bgColor = 'bg-red-500';
+                }
+                
+                notification.className = `fixed bottom-4 right-4 ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg z-50 slide-in`;
+                notification.textContent = message;
+                
+                // 添加到页面
+                document.body.appendChild(notification);
+                
+                // 3秒后移除
+                setTimeout(() => {
+                    notification.style.opacity = '0';
+                    notification.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => {
+                        notification.remove();
+                    }, 300);
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
+    
